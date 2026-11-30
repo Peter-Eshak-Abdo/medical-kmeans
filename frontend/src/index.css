@@ -1,0 +1,35 @@
+/* Global styles: Tailwind layers + glassmorphism helper + KaTeX stylesheet. */
+@import 'katex/dist/katex.min.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html { font-size: 16px; }
+body {
+  @apply min-h-screen bg-base text-slate-200 antialiased;
+  background-image:
+    radial-gradient(1200px 600px at 10% -10%, rgba(6, 182, 212, 0.10), transparent 60%),
+    radial-gradient(900px 500px at 110% 10%, rgba(20, 184, 166, 0.08), transparent 60%);
+  background-attachment: fixed;
+}
+
+@layer components {
+  /* Glass card: #1E293B at 80 % opacity + blur + hairline border */
+  .glass { @apply border border-slate-700/60 bg-panel/80 shadow-xl backdrop-blur-md; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-base font-semibold transition disabled:cursor-not-allowed disabled:opacity-40; }
+  .btn-primary { @apply btn bg-med-cyan text-slate-900 shadow-glow hover:bg-cyan-400; }
+  .btn-ghost { @apply btn border border-slate-600 bg-slate-800/60 text-slate-100 hover:border-med-cyan hover:text-white; }
+  .label { @apply text-sm font-semibold uppercase tracking-wider text-slate-400; }
+  .input { @apply rounded-lg border border-slate-600 bg-slate-900/80 px-3 py-2 text-base text-slate-100 outline-none focus:border-med-cyan; }
+}
+
+/* Range sliders in the medical accent colour */
+input[type='range'] { accent-color: #06B6D4; }
+
+.formula .katex { font-size: 1.25em; }
+.formula .katex-display { margin: 0.25rem 0; }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #334155; border-radius: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
