@@ -19,7 +19,7 @@ import PredictorTab from './pages/PredictorTab'
 const PAGES = [SimulatorTab, DatasetLabTab, EvaluationTab, ClusterVizTab, PredictorTab]
 
 export default function App() {
-  const { activeTab, summary, backendError, loadSummary } = useApp()
+  const { activeTab, summary, backendError, waking, loadSummary } = useApp()
   const [visited, setVisited] = useState(() => new Set([0]))
 
   useEffect(() => { setVisited((v) => (v.has(activeTab) ? v : new Set([...v, activeTab]))) }, [activeTab])
@@ -28,6 +28,15 @@ export default function App() {
     <div className="min-h-screen">
       <Header />
       <main className="mx-auto max-w-[1680px] px-6 py-6">
+        {waking && !summary && (
+          <div className="glass mb-6 flex items-center gap-4 rounded-2xl border-med-cyan/50 p-5 text-cyan-100">
+            <span className="h-6 w-6 shrink-0 animate-spin rounded-full border-2 border-med-cyan border-t-transparent" />
+            <div>
+              <div className="text-lg font-semibold">Waking up the analysis server…</div>
+              <div className="text-sm text-slate-300">The free hosting tier sleeps when idle; the first load can take up to a minute. The page connects automatically.</div>
+            </div>
+          </div>
+        )}
         {backendError && (
           <div className="glass mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border-med-coral/50 p-5">
             <div className="flex items-center gap-3 text-rose-200">

@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import io
 import math
+import os
 import threading
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
@@ -46,15 +47,31 @@ app = FastAPI(
     version="1.0.0",
 )
 
-# CORS: allow the Vite dev server (and its 127.0.0.1 alias / preview port) to call the API
+# CORS — which websites may call this API from the browser:
+#   * the local Vite dev / preview servers
+#   * every Vercel deployment: https://<anything>.vercel.app (production AND preview URLs)
+#   * extra origins from the CORS_ORIGINS env var (comma-separated), e.g. a custom domain:
+#       CORS_ORIGINS=https://medcluster.example.com
+#   * a different pattern can replace the Vercel one via CORS_ORIGIN_REGEX
+LOCAL_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173",
+                 "http://localhost:4173", "http://127.0.0.1:4173"]
+EXTRA_ORIGINS = [o.strip().rstrip("/") for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
+ORIGIN_REGEX = os.getenv("CORS_ORIGIN_REGEX", r"https://([a-z0-9-]+\.)*vercel\.app")
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173",
-                   "http://localhost:4173", "http://127.0.0.1:4173"],
-    allow_credentials=True,
+    allow_origins=LOCAL_ORIGINS + EXTRA_ORIGINS,
+    allow_origin_regex=ORIGIN_REGEX,
+    allow_credentials=False,       # the API uses no cookies or auth headers
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.get("/")
+def root() -> Dict[str, str]:
+    """Landing response for "/" (Render health checks and people opening the URL)."""
+    return {"service": "MedCluster AI API", "status": "ok", "docs": "/docs", "health": "/api/health"}
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 DEFAULT_NAME = "Heart Failure Clinical Records"

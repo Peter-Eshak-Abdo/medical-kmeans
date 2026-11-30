@@ -1,20 +1,31 @@
 /**
  * client.js — Thin Axios wrapper around the FastAPI backend.
  * Every function returns the parsed JSON body (response.data).
- * The base URL can be overridden with VITE_API_URL (e.g. in a .env file).
+ * The base URL comes from VITE_API_URL, which Vite bakes in at BUILD time:
+ *   - `npm run dev`   -> .env.development -> http://localhost:8000
+ *   - `npm run build` -> .env.production  -> https://medical-kmeans.onrender.com (Render)
+ * A VITE_API_URL environment variable set in the Vercel dashboard overrides the file.
  */
 import axios from 'axios'
 
-export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/+$/, '')
 
-const http = axios.create({ baseURL: API_URL, timeout: 60000 })
+// 120 s: on Render's free tier the first request after a sleep can take ~50 s (cold start),
+// and the K-sweep is slower on a shared CPU than on a laptop.
+const http = axios.create({ baseURL: API_URL, timeout: 120000 })
+
+/** True for errors worth retrying while the server wakes up (network error / 502-504 / timeout). */
+export function isWakingError(err) {
+  const s = err?.response?.status
+  return err?.code === 'ERR_NETWORK' || err?.code === 'ECONNABORTED' || s === 502 || s === 503 || s === 504
+}
 
 /** Turn an Axios error into a readable message (FastAPI puts details in `detail`). */
 export function errorMessage(err) {
   const d = err?.response?.data?.detail
   if (typeof d === 'string') return d
   if (Array.isArray(d)) return d.map((x) => x.msg).join('; ')
-  if (err?.code === 'ERR_NETWORK') return `Cannot reach the backend at ${API_URL} — is uvicorn running?`
+  if (err?.code === 'ERR_NETWORK') return `Cannot reach the backend at ${API_URL}. The server may be starting up or offline.`
   return err?.message || 'Unknown error'
 }
 
