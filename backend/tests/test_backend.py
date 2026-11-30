@@ -221,3 +221,21 @@ def test_synthetic_fallback_generator():
     assert list(s.columns) == EXPECTED_COLUMNS and len(s) == 299
     assert 55 < s["age"].mean() < 66 and 33 < s["ejection_fraction"].mean() < 43
     assert 0.2 < s["DEATH_EVENT"].mean() < 0.45
+
+
+# ---------------------------------------------------------------- 5. deployment / CORS
+@pytest.mark.parametrize("origin,allowed", [
+    ("https://medical-kmeans.vercel.app", True),                     # Vercel production
+    ("https://medical-kmeans-git-main-peter.vercel.app", True),      # Vercel preview
+    ("http://localhost:5173", True),                                 # local dev
+    ("https://evil-site.com", False),
+    ("https://vercel.app.evil.com", False),
+])
+def test_cors_policy(origin, allowed):
+    r = client.options("/api/kmeans/run", headers={"Origin": origin, "Access-Control-Request-Method": "POST",
+                                                   "Access-Control-Request-Headers": "content-type"})
+    assert (r.headers.get("access-control-allow-origin") == origin) is allowed
+
+
+def test_root_endpoint():
+    assert client.get("/").json()["status"] == "ok"

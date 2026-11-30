@@ -10,7 +10,7 @@
  *  ensureClinicalRun()  (re)fits that model when the configuration changed.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { api, errorMessage } from '../api/client'
+import { api, errorMessage, isWakingError } from '../api/client'
 
 const AppContext = createContext(null)
 
@@ -35,12 +35,30 @@ export function AppProvider({ children }) {
     runKeyRef.current = null
   }, [])
 
+  /**
+   * Load the dataset summary. A hosted backend (Render free tier) sleeps when idle and
+   * needs ~30–60 s to wake up, so network / 502–504 errors are retried for ~2 minutes
+   * while a "waking up" message is shown, instead of failing on the first try.
+   */
+  const [waking, setWaking] = useState(false)
   const loadSummary = useCallback(async () => {
-    try {
-      setBackendError(null)
-      applySummary(await api.summary())
-    } catch (e) {
-      setBackendError(errorMessage(e))
+    setBackendError(null)
+    const deadline = Date.now() + 120000
+    for (let attempt = 0; ; attempt++) {
+      try {
+        applySummary(await api.summary())
+        setWaking(false)
+        return
+      } catch (e) {
+        if (isWakingError(e) && Date.now() < deadline) {
+          setWaking(true)
+          await new Promise((r) => setTimeout(r, Math.min(2000 + attempt * 1000, 6000)))
+          continue
+        }
+        setWaking(false)
+        setBackendError(errorMessage(e))
+        return
+      }
     }
   }, [applySummary])
 
@@ -73,7 +91,7 @@ export function AppProvider({ children }) {
   }, [runBody, clinicalRun, config.features.length])
 
   const value = {
-    summary, backendError, loadSummary, applySummary,
+    summary, backendError, waking, loadSummary, applySummary,
     config, setConfig, activeK, setActiveK, initMethod, setInitMethod,
     activeTab, setActiveTab,
     clinicalRun, clinicalLoading, clinicalError, ensureClinicalRun, runBody,

@@ -123,7 +123,9 @@ export default function PredictorTab({ visible }) {
 
   useEffect(() => { if (visible) ensureClinicalRun() }, [visible, ensureClinicalRun])
 
-  const features = useMemo(() => run?.features || [], [run])
+  // keyed by the feature NAMES so a re-fit of the same model does not reset the sliders
+  const featureKey = run?.features?.join('|') || ''
+  const features = useMemo(() => (featureKey ? featureKey.split('|') : []), [featureKey])
   const stats = summary.summary_stats
 
   // initialise inputs with the cohort median whenever the model's features change
@@ -138,14 +140,24 @@ export default function PredictorTab({ visible }) {
     const id = ++reqId.current
     setBusy(true)
     try {
-      const r = await api.predict(vals)
+      let r = await api.predict(vals)
+      // A hosted server (Render free tier) forgets the in-memory model when it sleeps and
+      // then predicts with its DEFAULT model. If the answer does not match the model shown
+      // on screen (other K, features or cluster sizes), re-fit the on-screen model and retry.
+      const shown = run?.cluster_profiles?.[r.cluster_id]
+      const mismatch = !run || r.model_k !== run.k || r.features.join('|') !== run.features.join('|') ||
+        !shown || shown.count !== r.profile.count
+      if (mismatch && run) {
+        await ensureClinicalRun(true)
+        r = await api.predict(vals)
+      }
       if (id === reqId.current) { setPred(r); setError(null) }
     } catch (e) {
       if (id === reqId.current) setError(errorMessage(e))
     } finally {
       if (id === reqId.current) setBusy(false)
     }
-  }, [])
+  }, [run, ensureClinicalRun])
 
   useEffect(() => {
     if (!run || !features.length || !features.every((f) => values[f] !== undefined)) return undefined
